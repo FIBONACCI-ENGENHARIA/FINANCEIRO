@@ -444,6 +444,9 @@ dialog h2{margin-bottom:.4rem}
 .fsplit small{display:block;color:var(--muted);font-size:.85rem}
 .fsplit b{font-family:var(--cond);font-size:1.3rem;font-weight:600}
 .fsplit div:first-child b{color:var(--ink)}
+.rbtn{display:flex;gap:.4rem;flex-wrap:wrap}
+.imgbox{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.imgbox img{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -919,9 +922,9 @@ function numLinha(nome,v,cls,prev,na){var dl='';
   return '<div><dt>'+nome+dl+'</dt><dd class="'+(cls||'')+'">'+brl(v)+'</dd></div>'}
 function kpi(nome,v,cls){return '<div class="kpi"><small>'+nome+'</small><b class="'+cls+'">'+brl(v)+'</b></div>'}
 function reembMes(ym){var d=doc(ym),rp=d.reembPago||{},ap=d.anaPago||{},o=[];
-  d.receber.forEach(function(it){o.push({pes:it.pes||'Ana',conta:it.conta||'',d:it.d,v:it.v,pago:!!it.pago,pid:it.id,ed:'receber|'+ym+'|'+it.id,man:it})});
-  d.desp.forEach(function(it){var r=reembDe(it);if(!r)return;var k='d:'+it.id;o.push({pes:r.pes,conta:it.b||'',d:it.d,v:r.modo==='metade'?it.v/2:it.v,pago:!!rp[k],pid:k,ed:'desp|'+ym+'|'+it.id,orig:'despesa'+(it.b?' '+it.b:''),modo:r.modo})});
-  cardFor(ym).forEach(function(c){var r=reembDe(c.it);if(!r)return;var k='c:'+c.it.id;o.push({pes:r.pes,conta:c.it.b,d:c.it.d+((c.it.n||1)>1?' ('+c.p+'/'+c.it.n+')':''),v:r.modo==='metade'?c.it.v/2:c.it.v,pago:!!(rp[k]||ap[c.it.id]),pid:k,ed:'card|'+c.o+'|'+c.it.id,orig:'cartão '+c.it.b,modo:r.modo})});
+  d.receber.forEach(function(it){o.push({pes:it.pes||'Ana',conta:it.conta||'',d:it.d,v:it.v,dt:it.dt,pago:!!it.pago,pid:it.id,ed:'receber|'+ym+'|'+it.id,man:it})});
+  d.desp.forEach(function(it){var r=reembDe(it);if(!r)return;var k='d:'+it.id;o.push({pes:r.pes,conta:it.b||'',d:it.d,v:r.modo==='metade'?it.v/2:it.v,dt:it.dt,vt:it.v,pago:!!rp[k],pid:k,ed:'desp|'+ym+'|'+it.id,orig:'despesa'+(it.b?' '+it.b:''),modo:r.modo})});
+  cardFor(ym).forEach(function(c){var r=reembDe(c.it);if(!r)return;var k='c:'+c.it.id;o.push({pes:r.pes,conta:c.it.b,d:c.it.d+((c.it.n||1)>1?' ('+c.p+'/'+c.it.n+')':''),v:r.modo==='metade'?c.it.v/2:c.it.v,dt:c.it.dt,vt:c.it.v,pago:!!(rp[k]||ap[c.it.id]),pid:k,ed:'card|'+c.o+'|'+c.it.id,orig:'cartão '+c.it.b,modo:r.modo})});
   return o}
 function renderMes(){
   var ym=S.ym,d=doc(ym),t=totais(ym),u=S.ui,h='',i;
@@ -971,7 +974,7 @@ function renderMes(){
       co.sort(function(a,b){return (a===''?1:0)-(b===''?1:0)||a.localeCompare(b)});
       var x='<div class="rpes'+(f<=0.004?' quitado':'')+'"><div class="rlin"><b>'+esc(g.nome)+'</b><span class="val">'+(f<-0.004?'<small class="muted">pago a mais </small>'+brl(-f):brl(Math.max(f,0)))+'</span></div>';
       x+='<div class="rsub"><span>Total <span class="num">'+brl(totG(g))+'</span></span><span>Recebido <span class="num">'+brl(recG(g))+'</span></span></div>';
-      x+='<p class="rbtn"><button class="ghost pdfbtn" data-rpag="'+esc(g.nome)+'">Registrar valor recebido</button></p>';
+      x+='<p class="rbtn"><button class="ghost pdfbtn" data-rpag="'+esc(g.nome)+'">Registrar valor recebido</button>'+(g.it.length?'<button class="ghost pdfbtn" data-rimg="'+esc(g.nome)+'">Gerar imagem</button>':'')+'</p>';
       if(exp){
         co.forEach(function(c){
           x+='<div class="rconta'+(c==='BB'||c==='Nubank'?' '+c:'')+'"><span>Para '+esc(contaNome(c))+'</span><span class="num">'+brl(sum(cts[c],function(z){return z.v}))+'</span></div>';
@@ -1344,6 +1347,57 @@ document.addEventListener('click',function(e){var t=e.target.closest&&e.target.c
   else if(t.id==='rp-reset'){var k=dlg.dataset.re;fatSalva(function(d){if(d.reAjuste)delete d.reAjuste[k]},'Previsão volta a seguir o que falta receber')}
   else if(t.dataset.reprev)abrirRePrev(t.dataset.reprev)},true);
 document.addEventListener('keydown',function(e){if(e.key!=='Enter')return;if(e.target.id==='rp-v'){e.preventDefault();okRePrev()}else if(e.target.dataset&&e.target.dataset.reprev){e.preventDefault();abrirRePrev(e.target.dataset.reprev)}});
+
+/* ---------- imagem do reembolso (para enviar) ---------- */
+function reImagem(pes){var ym=S.ym,d=doc(ym),k=pes.trim().toLowerCase(),
+  l=reembMes(ym).filter(function(r){return r.pes.trim().toLowerCase()===k}),pg=(d.reembRec||[]).filter(function(p){return (p.pes||'').trim().toLowerCase()===k});
+  var cn=function(c){return c==='BB'?'Banco do Brasil':c==='Nubank'?'Nubank':c==='Dinheiro'?'Dinheiro':'Conta não informada'};
+  var grp={},co=[];l.forEach(function(r){var c=r.conta||'';if(!grp[c]){grp[c]=[];co.push(c)}grp[c].push(r)});
+  co.sort(function(a,b){return (a===''?1:0)-(b===''?1:0)||a.localeCompare(b)});
+  co.forEach(function(c){grp[c].sort(function(a,b){return (a.dt||'9')<(b.dt||'9')?-1:(a.dt||'9')>(b.dt||'9')?1:0})});
+  var tot=sum(l,function(r){return r.v}),rec=sum(pg,function(p){return p.v})+sum(l,function(r){return r.pago?r.v:0}),falta=tot-rec;
+  var W=1080,P=56,RH=58,F='Barlow, "Segoe UI", Arial, sans-serif',FC='"Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+  var H=P+150+co.reduce(function(a,c){return a+64+grp[c].length*RH+18},0)+(pg.length?64+pg.length*RH+18:0)+210+P;
+  var cv=document.createElement('canvas');cv.width=W;cv.height=H;var x=cv.getContext('2d');
+  var cor={bg:'#FFFFFF',ink:'#10222D',mut:'#586A76',line:'#D5DDE3',soft:'#F1F4F7',in:'#17805A',out:'#C92C55',bb:'#FBE122',bbi:'#0B3FA0',nu:'#8A05BE'};
+  var txt=function(s,xx,yy,f,c,al){x.font=f;x.fillStyle=c;x.textAlign=al||'left';x.fillText(s,xx,yy)};
+  var corta=function(s,f,w){x.font=f;if(x.measureText(s).width<=w)return s;while(s.length>1&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'};
+  x.fillStyle=cor.bg;x.fillRect(0,0,W,H);
+  var y=P;
+  txt('Reembolso '+pes,P,y+44,'700 46px '+FC,cor.ink);
+  txt(ymLabel(ym),P,y+84,'500 26px '+F,cor.mut);
+  txt('Falta pagar',W-P,y+34,'500 24px '+F,cor.mut,'right');
+  txt(brl(Math.max(falta,0)),W-P,y+84,'700 52px '+FC,falta>0.004?cor.out:cor.in,'right');
+  y+=124;x.fillStyle=cor.ink;x.fillRect(P,y,W-2*P,3);y+=26;
+  co.forEach(function(c){var it=grp[c],st=sum(it,function(r){return r.v});
+    var bg=c==='BB'?cor.bb:c==='Nubank'?cor.nu:cor.soft,fg=c==='BB'?cor.bbi:c==='Nubank'?'#FFFFFF':cor.mut;
+    x.fillStyle=bg;x.fillRect(P,y,W-2*P,46);
+    txt('Para '+cn(c)+'  ('+it.length+(it.length===1?' item':' itens')+')',P+16,y+31,'600 24px '+F,fg);txt(brl(st),W-P-16,y+31,'700 28px '+FC,fg,'right');y+=64;
+    it.forEach(function(r,i){if(i%2===1){x.fillStyle=cor.soft;x.fillRect(P,y-6,W-2*P,RH)}
+      var dt=r.dt?fmtData(r.dt):'',info=(r.orig?r.orig:'')+(r.modo==='metade'?(r.orig?', ':'')+'metade de '+brl(r.vt):'');
+      txt(dt,P+12,y+30,'500 24px '+F,cor.mut);
+      var nx=P+(dt?100:12),nw=W-2*P-(nx-P)-220;
+      txt(corta(r.d||'',`600 26px ${F}`,info?nw*0.62:nw),nx,y+30,'600 26px '+F,r.pago?cor.mut:cor.ink);
+      if(info){x.font='600 26px '+F;var wd=Math.min(x.measureText(corta(r.d||'','600 26px '+F,nw*0.62)).width,nw*0.62);txt(corta(info,'500 21px '+F,nw-wd-14),nx+wd+14,y+30,'500 21px '+F,cor.mut)}
+      txt(brl(r.v)+(r.pago?'  ✓':''),W-P-12,y+30,'600 28px '+FC,r.pago?cor.in:cor.ink,'right');
+      y+=RH});
+    y+=18});
+  if(pg.length){x.fillStyle='#E3F2EC';x.fillRect(P,y,W-2*P,46);txt('Já pago',P+16,y+31,'600 24px '+F,cor.in);txt(brl(sum(pg,function(p){return p.v})),W-P-16,y+31,'700 28px '+FC,cor.in,'right');y+=64;
+    pg.slice().sort(function(a,b){return (a.dt||'')<(b.dt||'')?-1:1}).forEach(function(p,i){if(i%2===1){x.fillStyle=cor.soft;x.fillRect(P,y-6,W-2*P,RH)}
+      txt(p.dt?fmtData(p.dt):'',P+12,y+30,'500 24px '+F,cor.mut);txt('Pagamento recebido'+(p.conta?', '+cn(p.conta):''),P+100,y+30,'600 26px '+F,cor.ink);txt('−'+brl(p.v),W-P-12,y+30,'600 28px '+FC,cor.in,'right');y+=RH});y+=18}
+  x.fillStyle=cor.ink;x.fillRect(P,y,W-2*P,3);y+=50;
+  var lin=function(a,b,c2,big){txt(a,P,y,(big?'600 30px ':'500 26px ')+F,big?cor.ink:cor.mut);txt(b,W-P,y,(big?'700 40px ':'600 30px ')+FC,c2,'right');y+=big?56:46};
+  lin('Total das despesas',brl(tot),cor.ink);lin('Já pago',brl(rec),cor.in);lin(falta<-0.004?'Pago a mais':'Falta pagar',brl(Math.abs(falta)),falta>0.004?cor.out:cor.in,true);
+  return cv}
+function abrirImagem(pes){var cv=reImagem(pes),url=cv.toDataURL('image/png'),nome='reembolso-'+pes.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+S.ym+'.png',podeShare=!!(navigator.canShare&&window.File);
+  dlg.innerHTML='<h2>Imagem do reembolso de '+esc(pes)+'</h2><div class="imgbox"><img src="'+url+'" alt="Reembolso de '+esc(pes)+' em '+esc(ymLabel(S.ym))+'"></div>'+
+    '<p class="hint">No celular, você também pode tocar e segurar na imagem para salvar ou enviar.</p><div class="dlgbtns">'+(podeShare?'<button class="primary" id="ri-share">Compartilhar</button>':'')+
+    '<a class="ghost" id="ri-down" href="'+url+'" download="'+nome+'" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">Baixar imagem</a><button class="ghost" id="e-cancel">Fechar</button></div>';
+  dlg.dataset.k='';dlg.dataset.id='';if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+  var sh=$('#ri-share');if(sh)sh.addEventListener('click',function(){cv.toBlob(function(b){var f=new File([b],nome,{type:'image/png'});
+    if(navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Reembolso '+pes}).catch(function(){});else toast('Este aparelho não permite compartilhar. Use "Baixar imagem".')},'image/png')})}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-rimg]');if(!t||!S.ready)return;e.stopPropagation();e.preventDefault();
+  var go=function(){abrirImagem(t.dataset.rimg)};if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);else go()},true);
 
 /* ---------- ações ---------- */
 function lancar(){
